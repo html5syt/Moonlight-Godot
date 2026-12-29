@@ -5,7 +5,6 @@
 #include <godot_cpp/classes/audio_stream_playback_resampled.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/mutex.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
@@ -135,7 +134,7 @@ private:
 	int rb_read_pos = 0;
 	int rb_capacity = 0;
 	int rb_used = 0;
-	mutable Ref<Mutex> buffer_mutex;
+	mutable std::recursive_mutex buffer_mutex;
 
 public:
 	int mix_rate;
@@ -261,7 +260,7 @@ private:
 	Ref<Thread> video_decode_thread; // 运行 FFmpeg 解码（处理器）
 	std::atomic<bool> is_streaming;
 	// 用于Limelight的全局互斥锁
-	static Mutex *lib_global_mutex;
+	static std::recursive_mutex lib_global_mutex;
 	// --- 配置数据 ---
 	std::string ip_storage;
 	std::string session_url_storage;
@@ -295,15 +294,15 @@ private:
 	Ref<ImageTexture> plane_textures[3];
 	PackedByteArray plane_buffers[3]; // Reusable intermediate buffers
 	Ref<Image> last_decoded_image;
-	Ref<Mutex> texture_mutex;
+	std::recursive_mutex texture_mutex;
 	bool new_frame_available;
 	// Throttling
 	uint64_t last_idr_time = 0;
 	// --- 数据包队列（Pull 与 Decode 之间的缓冲区） ---
 	List<AVPacket *> packet_queue;
-	Ref<Mutex> queue_mutex;
+	std::recursive_mutex queue_mutex;
 	Ref<Semaphore> decode_sem;
-	Ref<Mutex> codec_mutex;
+	std::recursive_mutex codec_mutex;
 
 	// --- Internal helpers for unified start flow ---
 	Object *config_manager = nullptr;
@@ -368,7 +367,7 @@ private:
 	int native_rb_read_pos = 0;
 	int native_rb_capacity = 0;
 	int native_rb_used = 0;
-	mutable Ref<Mutex> native_audio_mutex;
+	mutable std::recursive_mutex native_audio_mutex;
 
 	// Pause state for native bypass (true -> silently output zeros until resumed)
 	bool native_audio_paused = false;

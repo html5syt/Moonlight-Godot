@@ -377,7 +377,7 @@ int MoonlightStreamCore::_try_open_decoder(const String &codec_name, int width, 
 }
 
 int MoonlightStreamCore::_handle_dr_setup(int video_fmt, int width, int height) {
-	std::lock_guard<godot::Mutex> lock(*(codec_mutex.ptr())); // RAII style lock
+	std::lock_guard<std::recursive_mutex> lock(codec_mutex); // RAII style lock
 	_cleanup_ffmpeg_video();
 	UtilityFunctions::print(LOG_PREFIX "Setup Video: Fmt=0x", String::num_int64(video_fmt, 16), " Size=", width, "x", height);
 	int family = -1;
@@ -486,7 +486,7 @@ int MoonlightStreamCore::_handle_dr_submit_decode_unit(PDECODE_UNIT decode_unit)
 	}
 	if (packet_ready) {
 		{
-			std::lock_guard<godot::Mutex> lock(*(queue_mutex.ptr()));
+			std::lock_guard<std::recursive_mutex> lock(queue_mutex);
 			int qsize = packet_queue.size();
 			// 软解压力过大时清理队列并请求 IDR
 			if (!is_hw_decode_active && qsize > 128) {
@@ -561,7 +561,7 @@ void MoonlightStreamCore::_setup_shader_integration(int width, int height, AVPix
 }
 
 void MoonlightStreamCore::_render_thread_setup_shader(int width, int height, int format, int colorspace, int color_range, int bit_depth) {
-	std::lock_guard<godot::Mutex> lock(*(texture_mutex.ptr()));
+	std::lock_guard<std::recursive_mutex> lock(texture_mutex);
 	AVPixelFormat av_format = (AVPixelFormat)format;
 	AVColorSpace av_colorspace = (AVColorSpace)colorspace;
 	AVColorRange av_color_range = (AVColorRange)color_range;
@@ -771,7 +771,7 @@ void MoonlightStreamCore::_render_thread_setup_shader(int width, int height, int
 }
 
 void MoonlightStreamCore::_render_thread_cleanup_resources() {
-	std::lock_guard<godot::Mutex> lock(*(texture_mutex.ptr()));
+	std::lock_guard<std::recursive_mutex> lock(texture_mutex);
 	RenderingServer *rs = RenderingServer::get_singleton();
 	if (rd) {
 		for (int i = 0; i < 3; i++) {
@@ -799,7 +799,7 @@ void MoonlightStreamCore::_update_textures_with_frame(AVFrame *frame) {
 	if (rd) {
 		// RenderingDevice High Performance Path
 		{
-			std::lock_guard<godot::Mutex> lock(*(texture_mutex.ptr()));
+			std::lock_guard<std::recursive_mutex> lock(texture_mutex);
 			auto upload_rd = [&](int idx, int av_idx, int w, int h, int bpp) {
 				int src_stride = frame->linesize[av_idx];
 				int dst_stride = w * bpp;
@@ -933,7 +933,7 @@ void MoonlightStreamCore::_perform_gpu_update() {
 	if (!rd)
 		return;
 
-	std::lock_guard<godot::Mutex> lock(*(texture_mutex.ptr()));
+	std::lock_guard<std::recursive_mutex> lock(texture_mutex);
 	if (pending_gpu_update.exchange(false)) {
 		// Update Y
 		if (rd_texture_rid[0].is_valid()) {
@@ -1003,7 +1003,7 @@ void MoonlightStreamCore::_thread_func_video_decode() {
 			AVPacket *pkt = nullptr;
 			int queue_size = 0;
 			{
-				std::lock_guard<godot::Mutex> lock(*(queue_mutex.ptr()));
+				std::lock_guard<std::recursive_mutex> lock(queue_mutex);
 				queue_size = packet_queue.size();
 				if (queue_size > 0) {
 					pkt = packet_queue.front()->get();
@@ -1022,7 +1022,7 @@ void MoonlightStreamCore::_thread_func_video_decode() {
 			}
 
 			{
-				std::lock_guard<godot::Mutex> lock(*(codec_mutex.ptr()));
+				std::lock_guard<std::recursive_mutex> lock(codec_mutex);
 				if (v_codec_ctx) {
 					int ret = avcodec_send_packet(v_codec_ctx, pkt);
 					if (ret >= 0) {
@@ -1134,8 +1134,8 @@ int MoonlightStreamCore::_dr_setup(int fmt, int w, int h, int rate, void *ctx, i
 void MoonlightStreamCore::_dr_cleanup(void) {
 	for (MoonlightStreamCore *instance : active_instances) {
 		// 修复：锁定互斥锁以防止与使用该上下文的解码线程发生竞争
-		if (instance->codec_mutex.is_valid()) {
-			std::lock_guard<godot::Mutex> lock(*(instance->codec_mutex.ptr()));
+		{
+			std::lock_guard<std::recursive_mutex> lock(instance->codec_mutex);
 			instance->_cleanup_ffmpeg_video();
 		}
 	}

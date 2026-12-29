@@ -42,7 +42,7 @@ namespace godot {
 std::vector<MoonlightStreamCore *> active_instances;
 std::mutex instances_mutex;
 }
-Mutex *MoonlightStreamCore::lib_global_mutex = nullptr;
+std::recursive_mutex MoonlightStreamCore::lib_global_mutex;
 
 static int _video_mask_to_server_codec_mode_support(int video_mask) {
 	int scm_mask = 0;
@@ -101,14 +101,7 @@ MoonlightStreamCore::MoonlightStreamCore() {
 
 	// Verbose defaults already in header; ensure fields exist (no-op here)
 
-	texture_mutex.instantiate();
-	queue_mutex.instantiate();
 	decode_sem.instantiate();
-	codec_mutex.instantiate();
-
-	if (lib_global_mutex == nullptr) {
-		lib_global_mutex = memnew(Mutex);
-	}
 
 	// 将所有回调初始化为零以防止垃圾指针
 	memset(&stream_config, 0, sizeof(stream_config));
@@ -179,9 +172,6 @@ void MoonlightStreamCore::start_play_stream(int host_id, int app_id, Ref<Moonlig
 		OS::get_singleton()->delay_usec(1000000);
 	}
 	decode_sem.instantiate();
-	queue_mutex.instantiate();
-	texture_mutex.instantiate();
-	codec_mutex.instantiate();
 	packet_queue.clear();
 
 	// Initialize RenderingDevice checks (Main Thread)
@@ -441,8 +431,8 @@ void MoonlightStreamCore::stop_play_stream() {
 	}
 
 	// 6. 清理FFmpeg和队列
-	if (queue_mutex.is_valid()) {
-		std::lock_guard<godot::Mutex> lock(*(queue_mutex.ptr()));
+	{
+		std::lock_guard<std::recursive_mutex> lock(queue_mutex);
 		while (packet_queue.size() > 0) {
 			AVPacket *pkt = packet_queue.front()->get();
 			packet_queue.pop_front();
@@ -526,11 +516,8 @@ int MoonlightStreamCore::get_video_height() {
 }
 
 int MoonlightStreamCore::get_decode_queue_size() {
-	if (queue_mutex.is_valid()) {
-		std::lock_guard<godot::Mutex> lock(*(queue_mutex.ptr()));
-		return packet_queue.size();
-	}
-	return 0;
+	std::lock_guard<std::recursive_mutex> lock(queue_mutex);
+	return packet_queue.size();
 }
 
 int MoonlightStreamCore::get_frames_decoded() {

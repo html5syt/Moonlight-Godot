@@ -75,7 +75,6 @@ void AudioStreamPlaybackMoonlight::_bind_methods() {}
 // 音频：流与缓冲器实现
 
 AudioStreamMoonlight::AudioStreamMoonlight() : mix_rate(48000) {
-	buffer_mutex.instantiate();
 	// 以最大支持声道数为基准分配环形缓冲（单位：float）
 	rb_capacity = (int)(48000 * AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT * 0.2); // 200ms
 	ring_buffer.resize(rb_capacity);
@@ -93,7 +92,7 @@ String AudioStreamMoonlight::_get_stream_name() const { return "Moonlight Audio"
 
 void AudioStreamMoonlight::push_audio(const float *samples, int count) {
 	// `count` is number of floats (interleaved samples)
-	std::lock_guard<godot::Mutex> lock(*(buffer_mutex.ptr()));
+	std::lock_guard<std::recursive_mutex> lock(buffer_mutex);
 	int free_space = rb_capacity - rb_used;
 	if (count > free_space) {
 		int overflow = count - free_space;
@@ -111,7 +110,7 @@ void AudioStreamMoonlight::push_audio(const float *samples, int count) {
 }
 
 int AudioStreamMoonlight::read_samples(AudioFrame *dst_buffer, int frame_count) {
-	std::lock_guard<godot::Mutex> lock(*(buffer_mutex.ptr()));
+	std::lock_guard<std::recursive_mutex> lock(buffer_mutex);
 	int available_frames = 0;
 	if (channel_count > 0)
 		available_frames = rb_used / channel_count;
@@ -151,7 +150,7 @@ int AudioStreamMoonlight::read_samples(AudioFrame *dst_buffer, int frame_count) 
 }
 
 void AudioStreamMoonlight::clear_buffer() {
-	std::lock_guard<godot::Mutex> lock(*(buffer_mutex.ptr()));
+	std::lock_guard<std::recursive_mutex> lock(buffer_mutex);
 	rb_write_pos = 0;
 	rb_read_pos = 0;
 	rb_used = 0;
@@ -355,7 +354,7 @@ void MoonlightStreamCore::_handle_ar_decode_and_play_sample(char *data, int len)
 
 				// 如果启用了原生旁路音频，且原生通道数为2，则也写入 native 环形缓冲（立体声路径）
 				if (native_audio_bypass_enabled && native_audio_channel_count == 2) {
-					std::lock_guard<godot::Mutex> lock(*(native_audio_mutex.ptr()));
+					std::lock_guard<std::recursive_mutex> lock(native_audio_mutex);
 					int samples_to_write_st = out_samples * 2;
 					int free_space_st = native_rb_capacity - native_rb_used;
 					if (samples_to_write_st > free_space_st) {
@@ -413,7 +412,7 @@ void MoonlightStreamCore::_handle_ar_decode_and_play_sample(char *data, int len)
 
 						// 如果启用了原生旁路音频且需要多声道，则将交错多声道样本写入 native 环形缓冲
 						if (native_audio_bypass_enabled && native_audio_channel_count > 2) {
-							std::lock_guard<godot::Mutex> lock(*(native_audio_mutex.ptr()));
+							std::lock_guard<std::recursive_mutex> lock(native_audio_mutex);
 							int samples_to_write = out_samples_multi * expected_ch;
 							int free_space = native_rb_capacity - native_rb_used;
 							if (samples_to_write > free_space) {
@@ -525,7 +524,7 @@ void MoonlightStreamCore::_mab_device_callback(ma_device *pDevice, void *pOutput
 	}
 	int to_read = 0;
 	{
-		std::lock_guard<godot::Mutex> lock(*(core->native_audio_mutex.ptr()));
+		std::lock_guard<std::recursive_mutex> lock(core->native_audio_mutex);
 		int available = core->native_rb_used;
 		to_read = MIN(samples_needed, available);
 		int read_pos = core->native_rb_read_pos;
@@ -544,8 +543,6 @@ void MoonlightStreamCore::_mab_device_callback(ma_device *pDevice, void *pOutput
 int MoonlightStreamCore::_native_audio_start(int channels) {
 	if (native_ma_device)
 		return -1;
-	if (!native_audio_mutex.is_valid())
-		native_audio_mutex.instantiate();
 	native_audio_channel_count = channels > 0 ? channels : 2;
 	// 200ms buffer by default
 	native_rb_capacity = (int)(48000 * native_audio_channel_count * 0.2);
@@ -587,8 +584,8 @@ void MoonlightStreamCore::_native_audio_stop() {
 		native_ma_device = nullptr;
 	}
 	// clear buffer
-	if (native_audio_mutex.is_valid()) {
-		std::lock_guard<godot::Mutex> lock(*(native_audio_mutex.ptr()));
+	{
+		std::lock_guard<std::recursive_mutex> lock(native_audio_mutex);
 		native_rb_write_pos = native_rb_read_pos = native_rb_used = 0;
 	}
 }
