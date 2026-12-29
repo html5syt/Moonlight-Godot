@@ -119,7 +119,7 @@ MoonlightStreamCore::MoonlightStreamCore() {
 	cl_callbacks.stageStarting = _cl_stage_starting;
 	cl_callbacks.connectionStarted = _cl_connection_started;
 	cl_callbacks.connectionTerminated = _cl_connection_terminated;
-	cl_callbacks.logMessage = _cl_log_message;
+	LiSetLoggingCallback(_cl_log_message);
 	cl_callbacks.setHdrMode = _cl_set_hdr_mode;
 
 	dr_callbacks.setup = _dr_setup;
