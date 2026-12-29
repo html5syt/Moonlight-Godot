@@ -1,37 +1,36 @@
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
-# Download the xlnt source code
+# Download the moonlight-common-c source code
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO moonlight-stream/moonlight-common-c
-    REF 2600beaf13f18bfa43453609cf5e3b84a4227760
-    SHA512 34392f75c837ff4bc8c3889020784457dddcff95b29124188d2c591b92d2b2580708deb54e9165264d749e9482e173548cf38017e43cc1f391f39f0f949be570
+    REF 44e770af3c04c440bca21856785bde3e936bf163
+    SHA512 432c39f04cb845917a84589de51ec38e03206ff00468cefaad8c10675f9bf75f93e86ff5f1786c8b383e88e8684be211fac645747c417881c131f01052b3a20d
     HEAD_REF master
-    )
-    
+)
+
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH_LIBENET
     REPO cgutman/enet
-    REF c7353c059373f8d3fc83d451f8f1a477be3dc94e
-    SHA512 cbfed6f871367551173f7a5bde2511a6f80679e8fecdfad7c40f30240158a2eb6e7d5707a5dae6ee574083c67a75a4ade83790dd896cefa851876d85fec949dc
+    REF dc2b340ad5014bdda041b331a118410569475e04
+    SHA512 b713278df972a6ece3f7e32e33ac85c453e3323bf3d7168b35d8e8c9637d931cc1b1358c3839e371cc648d9a0725a2752c675b34afa56b1c8b604834ca8d698b
     HEAD_REF moonlight
 )
 
 vcpkg_from_github(
-    OUT_SOURCE_PATH SOURCE_PATH_LIBSIMDE
-    REPO simd-everywhere/simde-no-tests
-    REF 595b743dcebc05756244a66dcd78e9d64c07b3b7
-    SHA512 125642d9c1f7ffd198860b165bbc87ff7805d919600c6cb22652baf3981305d4bdb0cecd25869a189c2bfbaa37957522392d4587f2f793c18a0ac6b5a40c2f5a
+    OUT_SOURCE_PATH SOURCE_PATH_NANORS
+    REPO sleepybishop/nanors
+    REF 5c1685d972b1b8c9d1d11891d13b446b38d37415
+    SHA512 78325a876932a73a65147e632385558b409159614a82a6e25647a735720b074b0f117b9a33ae79be73edb32fbdfa44e7095f6ab75ce63548d87f44733b5c36bc
     HEAD_REF master
 )
 
 file(COPY "${SOURCE_PATH_LIBENET}/" DESTINATION "${SOURCE_PATH}/enet")
-file(COPY "${SOURCE_PATH_LIBSIMDE}/" DESTINATION "${SOURCE_PATH}/nanors/deps/simde")
+file(COPY "${SOURCE_PATH_NANORS}/" DESTINATION "${SOURCE_PATH}/nanors")
 
 vcpkg_apply_patches(
     SOURCE_PATH ${SOURCE_PATH}
     PATCHES
         0001-add-install-rules.patch
-        0002-fix-clang-multiversioning-headers.patch
 )
 
 set(BUILD_SHARED_LIBS OFF)  # 强制构建静态库

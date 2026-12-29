@@ -5,8 +5,8 @@
   "homepage": "https://github.com/moonlight-stream/moonlight-common-c",
   "license": "GPL-3.0-or-later",
   "dependencies": [
+    "expat",
     "openssl",
-    "simde",
     {
       "name": "vcpkg-cmake",
       "host": true
