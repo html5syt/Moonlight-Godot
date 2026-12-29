@@ -177,8 +177,8 @@ jobs:
           if [[ "$PLATFORM" == "android" ]]; then
             FEATURES=()
           fi
-          # x264: !android
-          if [[ "$PLATFORM" != "android" ]]; then
+          # x264: !android & !ios
+          if [[ "$PLATFORM" != "android" && "$PLATFORM" != "ios" ]]; then
             FEATURES+=("x264")
           fi
 
